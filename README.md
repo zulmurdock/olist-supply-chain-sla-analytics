@@ -1,5 +1,10 @@
 # Olist Supply Chain Fulfillment & Delivery SLA Analytics
 
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-2.2-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Power BI](https://img.shields.io/badge/Power_BI-Desktop-F2C811?style=for-the-badge&logo=powerbi&logoColor=black)
+![DAX](https://img.shields.io/badge/DAX-Star_Schema_%26_What--If-2E7D32?style=for-the-badge)
 An end-to-end supply chain analytics pipeline and interactive 3-page Power BI executive dashboard evaluating **99,441 e-commerce orders** (`96,470` valid delivered orders, `112,650` line items, `R$ 13.59M` GMV) across Brazil from September 2016 to August 2018.
 
 The solution uncovers the root causes behind Olist's **93.23% On-Time In-Full (OTIF)** performance (`-1.77 pp` below the `95.0%` SLA target), isolates high-friction interstate shipping corridors and bulky freight bottlenecks, quantifies how late deliveries trigger a **10× surge in 1-star customer complaints**, and provides a dynamic **What-If Carrier Transit Speedup simulator**.
