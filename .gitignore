@@ -4,3 +4,59 @@
 venv/
 *.csv
 .DS_Store
+
+# --- SENSITIVE CREDENTIALS & CONNECTION PROFILES ---
+# Never commit dbt profiles (contains Snowflake account, username, password/keys)
+profiles.yml
+.dbt/
+
+# Environment variables & secrets
+.env
+.env.*
+*.env
+secrets.*
+credentials.*
+config.ini
+*.pem
+*.p8
+*.key
+*.pfx
+*.crt
+
+# --- PYTHON & VIRTUAL ENVIRONMENTS ---
+dbt_venv/
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+*.egg-info/
+.ipynb_checkpoints/
+
+# --- DBT BUILD & LOG ARTIFACTS ---
+olist_dbt/target/
+olist_dbt/logs/
+olist_dbt/dbt_packages/
+target/
+logs/
+dbt_packages/
+
+# --- RAW DATA & LARGE LOCAL FILES ---
+data/raw/
+*.csv
+*.parquet
+*.xlsx
+*.zip
+
+# --- POWER BI BACKUPS & TEMP FILES ---
+*.pbix.bak
+~$*.pbix
+
+# --- IDE & OS SYSTEM FILES ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

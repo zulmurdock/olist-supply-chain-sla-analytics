@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: "Customer dimension enriched with Brazilian macro-regions and geolocation centroids."
+    columns:
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+      - name: customer_region
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Southeast', 'South', 'Northeast', 'Center-West', 'North', 'Other']
+
+  - name: dim_seller
+    description: "Seller dimension with macro-region classification and coordinates."
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_product
+    description: "Product catalog dimension with median-imputed dimensions, volume, and weight tiers."
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_date
+    description: "Calendar dimension spanning 2016-09-01 through 2018-12-31."
+    columns:
+      - name: date_key
+        tests:
+          - unique
+          - not_null
+
+  - name: fact_orders
+    description: "Order-level fact table tracking fulfillment stage SLAs, payment totals, reviews, and delay buckets."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
+      - name: purchase_date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+  - name: fact_orderitems
+    description: "Line-item supply chain fact table with Haversine shipping distance and cutoff compliance."
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_orders')
+                field: order_id
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: seller_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_seller')
+                field: seller_id
