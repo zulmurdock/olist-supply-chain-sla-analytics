@@ -13,6 +13,7 @@
 
 </div>
 
+[![Live Architecture Explorer](https://img.shields.io/badge/Interactive_DAG_%26_Architecture-Live_Demo-29B5E8?style=for-the-badge&logo=snowflake&logoColor=white)](https://zulmurdock.github.io/olist-supply-chain-sla-analytics/)
 ---
 
 ## Project Summary

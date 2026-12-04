@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Olist Cloud ELT & dbt Lineage Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canvas: '#0B1120',
+            surface: '#111827',
+            surfaceHover: '#1E293B',
+            borderDark: '#1F2937',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B1120;
+      color: #F8FAFC;
+      overflow-x: hidden;
+    }
+    /* Custom subtle grid background for DAG canvas */
+    .dag-grid {
+      background-size: 28px 28px;
+      background-image: 
+        linear-gradient(to right, rgba(30, 41, 59, 0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.45) 1px, transparent 1px);
+    }
+    .node-card {
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+    }
+    .edge-path {
+      transition: stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+    }
+    .wave-active {
+      animation: pulseGlow 1.5s infinite;
+      border-color: #38BDF8 !important;
+    }
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-[#0B1120]/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Olist Cloud ELT &amp; dbt Lineage Explorer</h1>
+            <span class="px-2 py-0.5 text-[11px] font-mono font-medium rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">Snowflake + dbt 1.13 + Power BI</span>
+          </div>
+          <p class="text-xs text-slate-400">99,441 Orders · 112,650 Line Items · 23 Lineage Nodes · 17 Automated Data Tests</p>
+        </div>
+      </div>
+
+      <!-- View Switcher Tabs -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 self-start lg:self-auto overflow-x-auto max-w-full">
+        <button onclick="switchTab('dag')" id="tab-dag" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-sky-500 text-slate-950 shadow-sm whitespace-nowrap">
+          1. dbt Lineage DAG &amp; Waves
+        </button>
+        <button onclick="switchTab('erd')" id="tab-erd" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white whitespace-nowrap">
+          2. Star Schema ERD
+        </button>
+        <button onclick="switchTab('arch')" id="tab-arch" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white whitespace-nowrap">
+          3. Cloud ELT &amp; Power BI Flow
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: INTERACTIVE DBT LINEAGE DAG & EXECUTION WAVES                 -->
+    <!-- ===================================================================== -->
+    <section id="view-dag" class="flex-1 flex flex-col gap-4">
+      <!-- Toolbar: Search, Legend, Wave Animator -->
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <!-- Search & Reset -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="relative w-full sm:w-64">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input id="dag-search" type="text" placeholder="Filter models (e.g. fact_orders)..." oninput="handleSearch(this.value)"
+              class="w-full bg-slate-950 border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          </div>
+          <button onclick="resetSelection()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+            Reset Highlight
+          </button>
+        </div>
+
+        <!-- Color Legend -->
+        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm bg-emerald-500/20 border border-emerald-400 inline-block"></span>
+            <span>Sources (9 · <code class="text-emerald-300 font-mono">source()</code>)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm bg-sky-500/20 border border-sky-400 inline-block"></span>
+            <span>Staging Views (8 · <code class="text-sky-300 font-mono">ref()</code>)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm bg-amber-500/20 border border-amber-400 inline-block"></span>
+            <span>Star Schema Marts (6 · Tables)</span>
+          </div>
+        </div>
+
+        <!-- Wave Animation Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-animate-waves" onclick="animateWaves()" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-sky-500/20 transition">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+            <span>Animate <code>dbt build</code> Waves</span>
+          </button>
+          <div id="wave-status-banner" class="hidden px-3 py-1.5 rounded-lg bg-sky-950/80 border border-sky-500/40 text-xs font-mono text-sky-200">
+            Ready
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Split: Interactive DAG Canvas + Right Inspector Drawer -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+        
+        <!-- Left 8 Cols: Interactive DAG Canvas -->
+        <div class="lg:col-span-8 bg-[#111827] border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+          <div class="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+            <span class="text-xs font-medium text-slate-300">Click any node to trace upstream <span class="text-emerald-400 font-mono">source()</span> &amp; <span class="text-sky-400 font-mono">ref()</span> edges</span>
+            <span class="text-[11px] font-mono text-slate-400">4 Worker Threads · Directed Acyclic Graph</span>
+          </div>
+
+          <!-- Horizontal Scroll Wrapper for Mobile/Tablet -->
+          <div class="overflow-x-auto flex-1 dag-grid relative p-4" id="dag-scroll-container">
+            <div id="dag-stage" class="relative min-w-[880px] h-[690px] mx-auto select-none">
+              <!-- SVG Edges Layer -->
+              <svg id="dag-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 900 690" preserveAspectRatio="none">
+                <defs>
+                  <marker id="arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#475569" />
+                  </marker>
+                  <marker id="arrow-source" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#10B981" />
+                  </marker>
+                  <marker id="arrow-ref" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38BDF8" />
+                  </marker>
+                  <marker id="arrow-downstream" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#F59E0B" />
+                  </marker>
+                </defs>
+                <g id="dag-edges-group"></g>
+              </svg>
+
+              <!-- Column Headers -->
+              <div class="absolute top-0 left-[16px] w-[225px] text-center">
+                <span class="inline-block px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300">
+                  RAW SOURCES (OLIST_DW.RAW)
+                </span>
+              </div>
+              <div class="absolute top-0 left-[335px] w-[225px] text-center">
+                <span class="inline-block px-2.5 py-1 rounded-md bg-sky-500/10 border border-sky-500/30 text-[11px] font-mono font-semibold text-sky-300">
+                  STAGING VIEWS (DBT_DEV)
+                </span>
+              </div>
+              <div class="absolute top-0 left-[655px] w-[225px] text-center">
+                <span class="inline-block px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono font-semibold text-amber-300">
+                  STAR SCHEMA MARTS (TABLES)
+                </span>
+              </div>
+
+              <!-- Nodes Container (Populated by JS) -->
+              <div id="dag-nodes-group" class="relative z-10"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 Cols: Inspector Side Panel -->
+        <aside class="lg:col-span-4 bg-[#111827] border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col justify-between max-h-[750px] overflow-y-auto">
+          <div id="inspector-content">
+            <!-- Populated dynamically when a node is clicked -->
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: INTERACTIVE STAR SCHEMA ERD                                   -->
+    <!-- ===================================================================== -->
+    <section id="view-erd" class="hidden flex-1 flex flex-col gap-4">
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">OLIST_DW Star Schema Entity-Relationship Diagram</h2>
+          <p class="text-xs text-slate-400">2 Clustered Fact Tables surrounded by 4 Conformed Dimension Tables · Single-direction <code class="text-amber-300">1 : *</code> VertiPaq filtering</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <span class="px-2.5 py-1 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono">PK = Primary Key</span>
+          <span class="px-2.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono">FK = Foreign Key</span>
+          <span class="px-2.5 py-1 rounded-md bg-purple-500/15 border border-purple-500/30 text-purple-300 font-mono">Clustered by Month</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 flex-1">
+        <!-- Visual Hub-and-Spoke ERD Canvas -->
+        <div class="xl:col-span-8 bg-[#111827] border border-slate-800 rounded-xl p-4 sm:p-6 dag-grid flex flex-col justify-center">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+            
+            <!-- Left Dimensions Column -->
+            <div class="flex flex-col gap-4">
+              <!-- dim_customer -->
+              <div onclick="selectErdTable('dim_customer')" id="erd-card-dim_customer" class="erd-card cursor-pointer bg-slate-900/95 border-2 border-slate-700 hover:border-sky-400 rounded-xl p-3.5 transition shadow-lg">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+                  <span class="font-mono font-bold text-sm text-sky-300">dim_customer</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">99,441 rows</span>
+                </div>
+                <ul class="space-y-1 text-xs font-mono">
+                  <li class="flex justify-between text-amber-300"><span>🔑 customer_id</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">PK</span></li>
+                  <li class="text-slate-400">customer_unique_id</li>
+                  <li class="text-slate-400">customer_city / state</li>
+                  <li class="text-slate-400">customer_region (5)</li>
+                  <li class="text-emerald-300">customer_lat / lng</li>
+                </ul>
+                <div class="mt-2.5 pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
+                  <span>Links to: fact_orders, fact_orderitems</span>
+                  <span class="text-sky-400 font-mono font-bold">1 ──► *</span>
+                </div>
+              </div>
+
+              <!-- dim_seller -->
+              <div onclick="selectErdTable('dim_seller')" id="erd-card-dim_seller" class="erd-card cursor-pointer bg-slate-900/95 border-2 border-slate-700 hover:border-sky-400 rounded-xl p-3.5 transition shadow-lg">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+                  <span class="font-mono font-bold text-sm text-sky-300">dim_seller</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">3,095 rows</span>
+                </div>
+                <ul class="space-y-1 text-xs font-mono">
+                  <li class="flex justify-between text-amber-300"><span>🔑 seller_id</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">PK</span></li>
+                  <li class="text-slate-400">seller_zip_code_prefix</li>
+                  <li class="text-slate-400">seller_city / state</li>
+                  <li class="text-slate-400">seller_region (5)</li>
+                  <li class="text-emerald-300">seller_lat / lng</li>
+                </ul>
+                <div class="mt-2.5 pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
+                  <span>Links to: fact_orderitems</span>
+                  <span class="text-sky-400 font-mono font-bold">1 ──► *</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Center Fact Tables Column -->
+            <div class="flex flex-col gap-4">
+              <!-- fact_orders -->
+              <div onclick="selectErdTable('fact_orders')" id="erd-card-fact_orders" class="erd-card cursor-pointer bg-gradient-to-b from-amber-950/30 to-slate-900 border-2 border-amber-500/70 hover:border-amber-400 rounded-xl p-4 transition shadow-xl shadow-amber-500/5">
+                <div class="flex items-center justify-between border-b border-amber-500/30 pb-2 mb-2">
+                  <div>
+                    <span class="font-mono font-bold text-sm text-amber-300">fact_orders</span>
+                    <span class="block text-[10px] text-purple-300 font-mono">Clustered: purchase_month</span>
+                  </div>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">99,441 rows</span>
+                </div>
+                <ul class="space-y-1 text-xs font-mono">
+                  <li class="flex justify-between text-amber-300"><span>🔑 order_id</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">PK</span></li>
+                  <li class="flex justify-between text-sky-300"><span>🔗 customer_id</span><span class="text-[10px] bg-sky-500/20 px-1.5 rounded">FK</span></li>
+                  <li class="flex justify-between text-sky-300"><span>🔗 purchase_date_key</span><span class="text-[10px] bg-sky-500/20 px-1.5 rounded">FK</span></li>
+                  <li class="text-slate-300">approval_hrs / handling_hrs</li>
+                  <li class="text-slate-300">carrier_transit_hrs</li>
+                  <li class="text-emerald-300">is_on_time / delay_bucket</li>
+                </ul>
+              </div>
+
+              <!-- Cardinality Bridge -->
+              <div class="flex items-center justify-center gap-2 text-xs font-mono text-amber-300">
+                <span class="h-px w-8 bg-amber-500/50"></span>
+                <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30">order_id (1 : *)</span>
+                <span class="h-px w-8 bg-amber-500/50"></span>
+              </div>
+
+              <!-- fact_orderitems -->
+              <div onclick="selectErdTable('fact_orderitems')" id="erd-card-fact_orderitems" class="erd-card cursor-pointer bg-gradient-to-b from-amber-950/30 to-slate-900 border-2 border-slate-700 hover:border-amber-400 rounded-xl p-4 transition shadow-xl">
+                <div class="flex items-center justify-between border-b border-amber-500/30 pb-2 mb-2">
+                  <div>
+                    <span class="font-mono font-bold text-sm text-amber-300">fact_orderitems</span>
+                    <span class="block text-[10px] text-purple-300 font-mono">Clustered: cutoff_month</span>
+                  </div>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">112,650 rows</span>
+                </div>
+                <ul class="space-y-1 text-xs font-mono">
+                  <li class="flex justify-between text-amber-300"><span>🔑 order_id + item_id</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">PK</span></li>
+                  <li class="flex justify-between text-sky-300"><span>🔗 product_id / seller_id</span><span class="text-[10px] bg-sky-500/20 px-1.5 rounded">FK</span></li>
+                  <li class="flex justify-between text-sky-300"><span>🔗 customer_id / date_key</span><span class="text-[10px] bg-sky-500/20 px-1.5 rounded">FK</span></li>
+                  <li class="text-slate-300">price / freight_value</li>
+                  <li class="text-emerald-300">shipping_distance_km</li>
+                  <li class="text-emerald-300">seller_missed_cutoff</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Right Dimensions Column -->
+            <div class="flex flex-col gap-4">
+              <!-- dim_product -->
+              <div onclick="selectErdTable('dim_product')" id="erd-card-dim_product" class="erd-card cursor-pointer bg-slate-900/95 border-2 border-slate-700 hover:border-sky-400 rounded-xl p-3.5 transition shadow-lg">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+                  <span class="font-mono font-bold text-sm text-sky-300">dim_product</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">32,951 rows</span>
+                </div>
+                <ul class="space-y-1 text-xs font-mono">
+                  <li class="flex justify-between text-amber-300"><span>🔑 product_id</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">PK</span></li>
+                  <li class="text-slate-400">category_name_en / pt</li>
+                  <li class="text-slate-400">weight_g / l / h / w</li>
+                  <li class="text-emerald-300">product_volume_cm3</li>
+                  <li class="text-emerald-300">weight_tier (4 bands)</li>
+                </ul>
+                <div class="mt-2.5 pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
+                  <span>Links to: fact_orderitems</span>
+                  <span class="text-sky-400 font-mono font-bold">* ◄── 1</span>
+                </div>
+              </div>
+
+              <!-- dim_date -->
+              <div onclick="selectErdTable('dim_date')" id="erd-card-dim_date" class="erd-card cursor-pointer bg-slate-900/95 border-2 border-slate-700 hover:border-sky-400 rounded-xl p-3.5 transition shadow-lg">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+                  <span class="font-mono font-bold text-sm text-sky-300">dim_date</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">852 rows</span>
+                </div>
+                <ul class="space-y-1 text-xs font-mono">
+                  <li class="flex justify-between text-amber-300"><span>🔑 date_key (YYYYMMDD)</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">PK</span></li>
+                  <li class="text-slate-400">full_date (2016-2018)</li>
+                  <li class="text-slate-400">year / quarter / month</li>
+                  <li class="text-slate-400">day_of_week / day_name</li>
+                  <li class="text-emerald-300">is_weekend (1/0 flag)</li>
+                </ul>
+                <div class="mt-2.5 pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
+                  <span>Links to: fact_orders, fact_orderitems</span>
+                  <span class="text-sky-400 font-mono font-bold">* ◄── 1</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Right 4 Cols: ERD Table & Column Inspector -->
+        <aside class="xl:col-span-4 bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+          <div id="erd-inspector">
+            <!-- Populated by JS -->
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: END-TO-END ARCHITECTURE & POWER BI INTEGRATION FLOW           -->
+    <!-- ===================================================================== -->
+    <section id="view-arch" class="hidden flex-1 flex flex-col gap-5">
+      <!-- 4-Stage Pipeline Flow Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Stage 1 -->
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col justify-between relative">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">STAGE 1 · INGESTION</span>
+              <span class="text-xs font-mono text-slate-400">9 CSVs</span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-1.5">Raw Olist Datasets</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-3">
+              99,441 Brazilian e-commerce orders and 112,650 items loaded untouched into <code class="text-emerald-300">OLIST_DW.RAW</code>, preserving an immutable source of truth.
+            </p>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 text-[11px] font-mono text-slate-300 space-y-1">
+            <div>• raw_orders (99,441)</div>
+            <div>• raw_order_items (112,650)</div>
+            <div>• raw_geolocation (~1.0M GPS)</div>
+            <div>• +6 lookup &amp; payment tables</div>
+          </div>
+        </div>
+
+        <!-- Stage 2 -->
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">STAGE 2 · WAREHOUSE</span>
+              <span class="text-xs font-mono text-slate-400">Snowflake</span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-1.5">Cloud Compute &amp; Clustering</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-3">
+              Decouples storage from elastic compute (<code class="text-sky-300">ANALYTICS_WH</code>). Micro-partition clustering accelerates date-sliced BI queries.
+            </p>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 text-[11px] font-mono text-slate-300 space-y-1">
+            <div>• <span class="text-sky-400">HAVERSINE()</span> great-circle km</div>
+            <div>• <span class="text-sky-400">QUALIFY ROW_NUMBER()</span> dedupe</div>
+            <div>• <span class="text-sky-400">MAX_BY()</span> primary payment</div>
+            <div>• <span class="text-sky-400">DATE_TRUNC('MONTH')</span> clusters</div>
+          </div>
+        </div>
+
+        <!-- Stage 3 -->
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-orange-500/15 text-orange-300 border border-orange-500/30">STAGE 3 · TRANSFORM</span>
+              <span class="text-xs font-mono text-slate-400">dbt Core 1.13</span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-1.5">Modular Models &amp; 17 Tests</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-3">
+              14 SQL models (<code class="text-orange-300">8 staging views → 6 mart tables</code>) governed by automated data quality gates before BI refresh.
+            </p>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 text-[11px] font-mono text-slate-300 space-y-1">
+            <div>• 12 <span class="text-emerald-400">unique / not_null</span> PK tests</div>
+            <div>• 1 <span class="text-emerald-400">accepted_values</span> region test</div>
+            <div>• 4 <span class="text-emerald-400">relationships</span> FK tests</div>
+            <div>• Interactive DAG via <span class="text-orange-300">dbt docs</span></div>
+          </div>
+        </div>
+
+        <!-- Stage 4 -->
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">STAGE 4 · ANALYTICS</span>
+              <span class="text-xs font-mono text-slate-400">Power BI</span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-1.5">Executive SLA &amp; What-If BI</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-3">
+              Connected via standard Snowflake ODBC (<code class="text-amber-300">Olist_Snowflake.pbix</code>) powering dark-mode SLA diagnostics and delivery simulations.
+            </p>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 text-[11px] font-mono text-slate-300 space-y-1">
+            <div>• Stage-level SLA bottleneck timers</div>
+            <div>• 6-tier <span class="text-amber-300">delay_bucket</span> breakdown</div>
+            <div>• Cross-state freight vs distance</div>
+            <div>• DAX What-If speedup simulator</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Engineering Lessons & ETL vs ELT Comparison -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left 6 Cols: Real-World Integration Fixes -->
+        <div class="lg:col-span-6 bg-[#111827] border border-slate-800 rounded-xl p-5">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400 mb-3">Production Engineering Challenges Solved</h3>
+          <div class="space-y-3">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-white">1. Snowflake NUMBER(1,0) vs. Power BI Boolean Logic</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Power Query M</span>
+              </div>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                MySQL <code class="text-slate-200">TINYINT(1)</code> maps to <code class="text-slate-200">True/False</code>, whereas Snowflake <code class="text-slate-200">IFF(..., 1, 0)</code> returns <code class="text-slate-200">NUMBER(1,0)</code>. Cast 5 flag columns (<code class="text-emerald-300">is_on_time</code>, <code class="text-emerald-300">is_delivered_valid</code>, <code class="text-emerald-300">is_cross_state</code>, <code class="text-emerald-300">seller_missed_cutoff</code>, <code class="text-emerald-300">is_weekend</code>) to <code class="text-sky-300">type logical</code> in Power Query so DAX measures evaluate cleanly.
+              </p>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-white">2. ODBC TLS Socket Stability (Implementation="2.0" Fix)</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Connector Config</span>
+              </div>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Snowflake's Arrow-based <code class="text-slate-200">Implementation="2.0"</code> connector and parallel table loading triggered Windows TLS socket resets (<code class="text-rose-300">0x80090304</code>). Switching to the standard ODBC driver and disabling parallel loading achieved 100% reliable warehouse refreshes.
+              </p>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-white">3. Identifier Casing Compatibility</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Schema Mapping</span>
+              </div>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Snowflake returns unquoted identifiers in <code class="text-slate-200">UPPERCASE</code>. Applied <code class="text-sky-300">Table.TransformColumnNames(..., Text.Lower)</code> in Power Query to preserve 100% compatibility with existing DAX formulas without rewriting measures.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 6 Cols: Architecture Shift Table -->
+        <div class="lg:col-span-6 bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400 mb-3">Architecture Evolution: Local ETL → Cloud ELT</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-700 text-slate-300">
+                    <th class="py-2 pr-3 font-semibold">Capability</th>
+                    <th class="py-2 px-3 font-semibold text-slate-400">v1: Local MySQL ETL</th>
+                    <th class="py-2 pl-3 font-semibold text-sky-300">v2: Snowflake + dbt ELT</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 text-slate-300">
+                  <tr>
+                    <td class="py-2.5 pr-3 font-medium text-white">Transformation Engine</td>
+                    <td class="py-2.5 px-3 text-slate-400">Local Pandas in laptop RAM</td>
+                    <td class="py-2.5 pl-3 text-sky-200">Snowflake Cloud SQL (ANALYTICS_WH)</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-medium text-white">Pipeline Modularity</td>
+                    <td class="py-2.5 px-3 text-slate-400">Monolithic Python script</td>
+                    <td class="py-2.5 pl-3 text-sky-200">14 modular dbt SQL models + DAG</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-medium text-white">Performance Tuning</td>
+                    <td class="py-2.5 px-3 text-slate-400">MySQL B-Tree indexes</td>
+                    <td class="py-2.5 pl-3 text-sky-200">Monthly micro-partition clustering</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-medium text-white">Data Quality Assurance</td>
+                    <td class="py-2.5 px-3 text-slate-400">Manual post-run row counts</td>
+                    <td class="py-2.5 pl-3 text-emerald-300">17 automated dbt schema tests</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-medium text-white">Lineage &amp; Docs</td>
+                    <td class="py-2.5 px-3 text-slate-400">Static README text</td>
+                    <td class="py-2.5 pl-3 text-sky-200">Auto-compiled dbt Docs catalog</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-4 bg-sky-950/40 border border-sky-500/30 rounded-lg p-3.5">
+            <div class="text-xs font-bold text-sky-300 mb-1">Key Takeaway</div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Every green line in dbt comes from <code class="text-emerald-300">{{ source('olist_raw', ...) }}</code> in <code class="text-slate-200">models/staging/</code>, and every blue line comes from <code class="text-sky-300">{{ ref(...) }}</code> in <code class="text-slate-200">models/marts/</code>—guaranteeing deterministic execution order and zero orphan keys.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // DATA DEFINITIONS: ALL 23 NODES & EDGES IN OLIST_DBT
+    // =========================================================================
+    const NODES = [
+      // Layer 1: 9 Green Sources (x = 16)
+      {
+        id: 'raw_orders', label: 'raw_orders', layer: 'source', wave: 0, x: 16, y: 42,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '99,441 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Immutable raw order lifecycle timestamps (purchase, approval, carrier handover, customer delivery, estimated date) and status.',
+        sqlHighlight: "sources:\n  - name: olist_raw\n    database: OLIST_DW\n    schema: RAW\n    tables:\n      - name: raw_orders",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_orders") }}']
+      },
+      {
+        id: 'raw_order_items', label: 'raw_order_items', layer: 'source', wave: 0, x: 16, y: 112,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '112,650 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Line-item level records mapping orders to products, sellers, contractual shipping_limit_date, price, and freight_value.',
+        sqlHighlight: "- name: raw_order_items\n  # Grain: 1 row per (order_id, order_item_id)",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_order_items") }}']
+      },
+      {
+        id: 'raw_order_payments', label: 'raw_order_payments', layer: 'source', wave: 0, x: 16, y: 182,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '103,886 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Payment transaction splits per order (credit card, boleto, voucher, debit card) and installment counts.',
+        sqlHighlight: "- name: raw_order_payments\n  # Multiple rows possible per order_id",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_order_payments") }}']
+      },
+      {
+        id: 'raw_order_reviews', label: 'raw_order_reviews', layer: 'source', wave: 0, x: 16, y: 252,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '99,224 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Customer satisfaction survey scores (1 to 5 stars) and review timestamps; contains occasional duplicate surveys per order.',
+        sqlHighlight: "- name: raw_order_reviews\n  # Deduplicated in stg_order_reviews",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_order_reviews") }}']
+      },
+      {
+        id: 'raw_customers', label: 'raw_customers', layer: 'source', wave: 0, x: 16, y: 322,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '99,441 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Raw customer order keys, unique customer IDs, zip code prefixes, cities, and Brazilian state codes.',
+        sqlHighlight: "- name: raw_customers\n  # 1-to-1 with raw_orders.customer_id",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_customers") }}']
+      },
+      {
+        id: 'raw_geolocation', label: 'raw_geolocation', layer: 'source', wave: 0, x: 16, y: 392,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '~1,000,163 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'High-volume Brazilian zip-code prefix coordinate readings (multiple lat/lng points per postal prefix).',
+        sqlHighlight: "- name: raw_geolocation\n  # Collapsed to 1 centroid per zip in staging",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_geolocation") }}']
+      },
+      {
+        id: 'raw_sellers', label: 'raw_sellers', layer: 'source', wave: 0, x: 16, y: 462,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '3,095 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Marketplace merchant directory with seller zip code prefix, city, and state.',
+        sqlHighlight: "- name: raw_sellers\n  # 3,095 unique marketplace merchants",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_sellers") }}']
+      },
+      {
+        id: 'raw_products', label: 'raw_products', layer: 'source', wave: 0, x: 16, y: 532,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '32,951 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Product catalog containing Portuguese category names, product weights (g), and physical dimensions (cm).',
+        sqlHighlight: "- name: raw_products\n  # Contains sparse NULL weights/dimensions",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_products") }}']
+      },
+      {
+        id: 'raw_category_translation', label: 'raw_category_translation', layer: 'source', wave: 0, x: 16, y: 602,
+        schema: 'OLIST_DW.RAW', materialization: 'Raw Source Table', rows: '71 rows',
+        file: 'models/staging/sources.yaml',
+        description: 'Lookup table mapping Portuguese product category names (C1) to English translations (C2).',
+        sqlHighlight: "- name: raw_category_translation\n  # Joined in stg_products",
+        functions: ['Source Registry (sources.yaml)'],
+        tests: ['Referenced via {{ source("olist_raw", "raw_category_translation") }}']
+      },
+
+      // Layer 2: 8 Staging Views (x = 335)
+      {
+        id: 'stg_orders', label: 'stg_orders', layer: 'staging', wave: 1, x: 335, y: 50,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '99,441 rows',
+        file: 'models/staging/stg_orders.sql',
+        description: 'Extracts integer YYYYMMDD purchase_date_key, extracts purchase_hour (0-23), and backfills 14 missing approval timestamps on delivered orders.',
+        sqlHighlight: "TO_NUMBER(TO_CHAR(order_purchase_timestamp, 'YYYYMMDD')) AS purchase_date_key,\nIFF(order_status = 'delivered' AND order_approved_at IS NULL,\n    order_purchase_timestamp, order_approved_at) AS order_approved_at,\nHOUR(order_purchase_timestamp) AS purchase_hour",
+        functions: ['TO_NUMBER(TO_CHAR(...))', 'IFF(..., NULL backfill)', 'HOUR()'],
+        tests: ['Upstream view feeding fact_orders']
+      },
+      {
+        id: 'stg_order_items', label: 'stg_order_items', layer: 'staging', wave: 1, x: 335, y: 125,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '112,650 rows',
+        file: 'models/staging/stg_order_items.sql',
+        description: 'Standardizes line-item grain (order_id, order_item_id), product_id, seller_id, shipping_limit_date, price, and freight_value.',
+        sqlHighlight: "SELECT order_id, order_item_id, product_id, seller_id,\n       shipping_limit_date, price, freight_value\nFROM {{ source('olist_raw', 'raw_order_items') }}",
+        functions: ['{{ source("olist_raw", "raw_order_items") }}'],
+        tests: ['Feeds both fact_orders (aggregated) and fact_orderitems (grain)']
+      },
+      {
+        id: 'stg_order_payments', label: 'stg_order_payments', layer: 'staging', wave: 1, x: 335, y: 200,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '99,440 rows (1/order)',
+        file: 'models/staging/stg_order_payments.sql',
+        description: 'Rolls up split payments to 1 row per order_id so joining to fact_orders never duplicates order rows. Uses MAX_BY to pick highest-value payment method.',
+        sqlHighlight: "SELECT order_id,\n       ROUND(SUM(payment_value), 2) AS total_payment_value,\n       MAX(payment_installments) AS payment_installments_max,\n       MAX_BY(payment_type, payment_value) AS primary_payment_type\nFROM {{ source('olist_raw', 'raw_order_payments') }}\nGROUP BY 1",
+        functions: ['SUM()', 'MAX()', 'MAX_BY(payment_type, payment_value)'],
+        tests: ['1-row-per-order grain guaranteed via GROUP BY 1']
+      },
+      {
+        id: 'stg_order_reviews', label: 'stg_order_reviews', layer: 'staging', wave: 1, x: 335, y: 275,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '98,673 rows (deduped)',
+        file: 'models/staging/stg_order_reviews.sql',
+        description: 'Deduplicates orders with multiple satisfaction surveys using Snowflake QUALIFY ROW_NUMBER() to keep only the most recent review_score.',
+        sqlHighlight: "SELECT order_id, review_score\nFROM {{ source('olist_raw', 'raw_order_reviews') }}\nQUALIFY ROW_NUMBER() OVER (\n  PARTITION BY order_id ORDER BY review_creation_date DESC\n) = 1",
+        functions: ['QUALIFY ROW_NUMBER() OVER (...) = 1'],
+        tests: ['Prevents fan-out joins in fact_orders']
+      },
+      {
+        id: 'stg_customers', label: 'stg_customers', layer: 'staging', wave: 1, x: 335, y: 350,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '99,441 rows',
+        file: 'models/staging/stg_customers.sql',
+        description: 'Normalizes city names to Title Case via INITCAP() and maps all 27 Brazilian states into the 5 official IBGE macro-regions.',
+        sqlHighlight: "INITCAP(customer_city) AS customer_city,\nCASE WHEN customer_state IN ('SP','RJ','MG','ES') THEN 'Southeast'\n     WHEN customer_state IN ('PR','SC','RS') THEN 'South'\n     ... END AS customer_region",
+        functions: ['INITCAP()', 'CASE WHEN IBGE Macro-Region Mapping'],
+        tests: ['Validated downstream by accepted_values test in dim_customer']
+      },
+      {
+        id: 'stg_geolocation', label: 'stg_geolocation', layer: 'staging', wave: 1, x: 335, y: 425,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '19,015 zip centroids',
+        file: 'models/staging/stg_geolocation.sql',
+        description: 'Collapses ~1M noisy GPS coordinates into 1 average latitude/longitude centroid per zip-code prefix, feeding both dim_customer and dim_seller.',
+        sqlHighlight: "SELECT geolocation_zip_code_prefix,\n       AVG(geolocation_lat) AS lat,\n       AVG(geolocation_lng) AS lng\nFROM {{ source('olist_raw', 'raw_geolocation') }}\nGROUP BY 1",
+        functions: ['AVG(geolocation_lat/lng)', 'GROUP BY 1'],
+        tests: ['Eliminates many-to-many coordinate join explosion']
+      },
+      {
+        id: 'stg_sellers', label: 'stg_sellers', layer: 'staging', wave: 1, x: 335, y: 500,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '3,095 rows',
+        file: 'models/staging/stg_sellers.sql',
+        description: 'Standardizes merchant city casing (INITCAP) and assigns seller_region macro-regions for cross-state route analysis.',
+        sqlHighlight: "INITCAP(seller_city) AS seller_city,\nCASE WHEN seller_state IN ('SP','RJ','MG','ES') THEN 'Southeast' ... END AS seller_region",
+        functions: ['INITCAP()', 'CASE WHEN Macro-Region Mapping'],
+        tests: ['Feeds dim_seller']
+      },
+      {
+        id: 'stg_products', label: 'stg_products', layer: 'staging', wave: 1, x: 335, y: 575,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'View (+materialized: view)', rows: '32,951 rows',
+        file: 'models/staging/stg_products.sql',
+        description: 'Translates Portuguese categories to English (patching missing pc_gamer & kitchen categories) and imputes NULL physical dimensions with dataset MEDIAN().',
+        sqlHighlight: "WITH medians AS (\n  SELECT MEDIAN(product_weight_g) AS med_weight, ... FROM raw_products\n)\nSELECT COALESCE(p.product_weight_g, m.med_weight) AS product_weight_g,\n       INITCAP(REPLACE(COALESCE(t.C2, 'uncategorized'), '_', ' ')) AS category_name_en",
+        functions: ['MEDIAN() CTE', 'COALESCE()', 'INITCAP(REPLACE(...))'],
+        tests: ['Feeds dim_product']
+      },
+
+      // Layer 3: 6 Star Schema Marts (x = 655)
+      {
+        id: 'fact_orders', label: 'fact_orders', layer: 'mart', wave: 2, x: 655, y: 70,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'Clustered Table (by Month)', rows: '99,441 rows',
+        file: 'models/marts/fact_orders.sql',
+        description: 'Order-grain central fact table computing stage-level SLA durations (approval_hrs, seller_handling_hrs, carrier_transit_hrs), days_vs_estimate, is_on_time, and 6 delay buckets.',
+        sqlHighlight: "{{ config(cluster_by=[\"DATE_TRUNC('MONTH', order_purchase_timestamp)\"]) }}\n\nROUND(GREATEST(0, DATEDIFF('second', order_approved_at, order_delivered_carrier_date) / 3600.0), 2) AS seller_handling_hrs,\nIFF(is_delivered_valid = 1, IFF(order_delivered_customer_date <= est_end_of_day, 1, 0), NULL) AS is_on_time",
+        functions: ['cluster_by(MONTH)', 'DATEDIFF("second") / 3600.0', 'GREATEST(0, ...)', '6-tier delay_bucket'],
+        tests: ['unique (order_id)', 'not_null (order_id)', 'relationships -> dim_customer', 'relationships -> dim_date']
+      },
+      {
+        id: 'fact_orderitems', label: 'fact_orderitems', layer: 'mart', wave: 3, x: 655, y: 175,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'Clustered Table (by Cutoff Month)', rows: '112,650 rows',
+        file: 'models/marts/fact_orderitems.sql',
+        description: 'Line-item fact table computing exact HAVERSINE() distance (km) between seller and buyer, freight_to_price_pct, is_cross_state, and seller_missed_cutoff compliance.',
+        sqlHighlight: "{{ config(cluster_by=[\"DATE_TRUNC('MONTH', shipping_limit_date)\"]) }}\n\nROUND(HAVERSINE(s.seller_lat, s.seller_lng, c.customer_lat, c.customer_lng), 2) AS shipping_distance_km,\nIFF(o.order_delivered_carrier_date > oi.shipping_limit_date, 1, 0) AS seller_missed_cutoff",
+        functions: ['HAVERSINE(lat1, lng1, lat2, lng2)', 'cluster_by(MONTH)', 'seller_missed_cutoff SLA'],
+        tests: ['not_null (order_id, order_item_id)', 'relationships -> fact_orders, dim_product, dim_seller']
+      },
+      {
+        id: 'dim_customer', label: 'dim_customer', layer: 'mart', wave: 2, x: 655, y: 280,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'Table (+materialized: table)', rows: '99,441 rows',
+        file: 'models/marts/dim_customer.sql',
+        description: 'Customer dimension combining standardized city/region attributes from stg_customers with zip-code lat/lng coordinates from stg_geolocation.',
+        sqlHighlight: "SELECT c.*, g.lat AS customer_lat, g.lng AS customer_lng\nFROM {{ ref('stg_customers') }} c\nLEFT JOIN {{ ref('stg_geolocation') }} g\n  ON c.customer_zip_code_prefix = g.geolocation_zip_code_prefix",
+        functions: ['{{ ref("stg_customers") }}', '{{ ref("stg_geolocation") }}'],
+        tests: ['unique (customer_id)', 'not_null (customer_id)', 'accepted_values (customer_region)']
+      },
+      {
+        id: 'dim_seller', label: 'dim_seller', layer: 'mart', wave: 2, x: 655, y: 385,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'Table (+materialized: table)', rows: '3,095 rows',
+        file: 'models/marts/dim_seller.sql',
+        description: 'Merchant dimension enriching stg_sellers with seller_lat and seller_lng coordinates for HAVERSINE distance calculations.',
+        sqlHighlight: "SELECT s.*, g.lat AS seller_lat, g.lng AS seller_lng\nFROM {{ ref('stg_sellers') }} s\nLEFT JOIN {{ ref('stg_geolocation') }} g\n  ON s.seller_zip_code_prefix = g.geolocation_zip_code_prefix",
+        functions: ['{{ ref("stg_sellers") }}', '{{ ref("stg_geolocation") }}'],
+        tests: ['unique (seller_id)', 'not_null (seller_id)']
+      },
+      {
+        id: 'dim_product', label: 'dim_product', layer: 'mart', wave: 2, x: 655, y: 490,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'Table (+materialized: table)', rows: '32,951 rows',
+        file: 'models/marts/dim_product.sql',
+        description: 'Product catalog dimension computing cubic volume (product_volume_cm3) and classifying SKUs into 4 logistics weight tiers.',
+        sqlHighlight: "(product_length_cm * product_height_cm * product_width_cm) AS product_volume_cm3,\nCASE WHEN product_weight_g <= 500 THEN 'Light (<500g)' ... END AS weight_tier",
+        functions: ['product_volume_cm3', '4-tier weight_tier'],
+        tests: ['unique (product_id)', 'not_null (product_id)']
+      },
+      {
+        id: 'dim_date', label: 'dim_date', layer: 'mart', wave: 1, x: 655, y: 595,
+        schema: 'OLIST_DW.DBT_DEV', materialization: 'Table (+materialized: table)', rows: '852 rows (2016-2018)',
+        file: 'models/marts/dim_date.sql',
+        description: 'Synthetic calendar dimension generated in memory via Snowflake GENERATOR(ROWCOUNT => 852) with YYYYMMDD date_key, fiscal quarters, ISO weekdays, and is_weekend flags.',
+        sqlHighlight: "WITH date_spine AS (\n  SELECT DATEADD('day', SEQ4(), '2016-09-01'::DATE) AS full_date\n  FROM TABLE(GENERATOR(ROWCOUNT => 852))\n)\nSELECT TO_NUMBER(TO_CHAR(full_date, 'YYYYMMDD')) AS date_key, ...",
+        functions: ['TABLE(GENERATOR(ROWCOUNT => 852))', 'SEQ4()', 'DAYOFWEEKISO()', 'DECODE()'],
+        tests: ['unique (date_key)', 'not_null (date_key)']
+      }
+    ];
+
+    // Edges: type = 'source' (green) or 'ref' (blue)
+    const EDGES = [
+      // Green source() edges
+      { from: 'raw_orders', to: 'stg_orders', type: 'source' },
+      { from: 'raw_order_items', to: 'stg_order_items', type: 'source' },
+      { from: 'raw_order_payments', to: 'stg_order_payments', type: 'source' },
+      { from: 'raw_order_reviews', to: 'stg_order_reviews', type: 'source' },
+      { from: 'raw_customers', to: 'stg_customers', type: 'source' },
+      { from: 'raw_geolocation', to: 'stg_geolocation', type: 'source' },
+      { from: 'raw_sellers', to: 'stg_sellers', type: 'source' },
+      { from: 'raw_products', to: 'stg_products', type: 'source' },
+      { from: 'raw_category_translation', to: 'stg_products', type: 'source' },
+
+      // Blue ref() edges
+      { from: 'stg_orders', to: 'fact_orders', type: 'ref' },
+      { from: 'stg_order_items', to: 'fact_orders', type: 'ref' },
+      { from: 'stg_order_payments', to: 'fact_orders', type: 'ref' },
+      { from: 'stg_order_reviews', to: 'fact_orders', type: 'ref' },
+
+      { from: 'stg_order_items', to: 'fact_orderitems', type: 'ref' },
+      { from: 'fact_orders', to: 'fact_orderitems', type: 'ref' },
+      { from: 'dim_customer', to: 'fact_orderitems', type: 'ref' },
+      { from: 'dim_seller', to: 'fact_orderitems', type: 'ref' },
+
+      { from: 'stg_customers', to: 'dim_customer', type: 'ref' },
+      { from: 'stg_geolocation', to: 'dim_customer', type: 'ref' },
+
+      { from: 'stg_sellers', to: 'dim_seller', type: 'ref' },
+      { from: 'stg_geolocation', to: 'dim_seller', type: 'ref' },
+
+      { from: 'stg_products', to: 'dim_product', type: 'ref' }
+    ];
+
+    // ERD Table Details for View 2
+    const ERD_DETAILS = {
+      fact_orders: {
+        title: 'fact_orders', badge: 'Central Fact · 99,441 Rows',
+        grain: '1 row per unique customer order (order_id)',
+        clustering: "Clustered by DATE_TRUNC('MONTH', order_purchase_timestamp)",
+        metrics: [
+          { name: 'approval_hrs', desc: 'Hours from purchase timestamp to payment approval' },
+          { name: 'seller_handling_hrs', desc: 'Hours from payment approval to carrier handover' },
+          { name: 'carrier_transit_hrs', desc: 'Hours from carrier pickup to customer delivery' },
+          { name: 'days_vs_estimate', desc: 'Actual delivery minus promised end-of-day (negative = early)' },
+          { name: 'is_on_time / is_delivered_valid', desc: '1/0 SLA flags cast to logical booleans in Power Query' },
+          { name: 'delay_bucket', desc: '6 tiers: Not Delivered, Early (>2d), On-Time, Late (1-3d, 4-7d, 7+d)' }
+        ],
+        tests: ['unique(order_id)', 'not_null(order_id, customer_id, purchase_date_key)', 'relationships -> dim_customer & dim_date']
+      },
+      fact_orderitems: {
+        title: 'fact_orderitems', badge: 'Line-Item Fact · 112,650 Rows',
+        grain: '1 row per product line item within an order (order_id, order_item_id)',
+        clustering: "Clustered by DATE_TRUNC('MONTH', shipping_limit_date)",
+        metrics: [
+          { name: 'shipping_distance_km', desc: 'Great-circle km computed via Snowflake HAVERSINE(seller_lat/lng, customer_lat/lng)' },
+          { name: 'freight_to_price_pct', desc: 'Shipping freight_value divided by item price (with zero-division guard)' },
+          { name: 'is_cross_state', desc: '1 if seller_state != customer_state, else 0' },
+          { name: 'seller_missed_cutoff', desc: '1 if carrier handover occurred after contractual shipping_limit_date' }
+        ],
+        tests: ['not_null(order_id, order_item_id)', 'relationships -> fact_orders, dim_product, dim_seller']
+      },
+      dim_customer: {
+        title: 'dim_customer', badge: 'Dimension · 99,441 Rows',
+        grain: '1 row per order-level customer_id',
+        clustering: 'Materialized Snowflake Table',
+        metrics: [
+          { name: 'customer_city', desc: 'Title-cased city name normalized via INITCAP()' },
+          { name: 'customer_region', desc: 'Mapped to 5 Brazilian macro-regions (Southeast, South, Northeast, Center-West, North)' },
+          { name: 'customer_lat / customer_lng', desc: 'Zip-code prefix GPS centroid joined from stg_geolocation' }
+        ],
+        tests: ['unique(customer_id)', 'not_null(customer_id)', 'accepted_values(customer_region)']
+      },
+      dim_seller: {
+        title: 'dim_seller', badge: 'Dimension · 3,095 Rows',
+        grain: '1 row per unique marketplace merchant (seller_id)',
+        clustering: 'Materialized Snowflake Table',
+        metrics: [
+          { name: 'seller_city / seller_state', desc: 'Standardized merchant location attributes' },
+          { name: 'seller_region', desc: '5 Brazilian macro-regions for regional supply concentration analysis' },
+          { name: 'seller_lat / seller_lng', desc: 'Origin GPS coordinates powering HAVERSINE() route distances' }
+        ],
+        tests: ['unique(seller_id)', 'not_null(seller_id)']
+      },
+      dim_product: {
+        title: 'dim_product', badge: 'Dimension · 32,951 Rows',
+        grain: '1 row per unique SKU (product_id)',
+        clustering: 'Materialized Snowflake Table',
+        metrics: [
+          { name: 'category_name_en', desc: 'Translated from Portuguese with custom patches for pc_gamer & kitchen appliances' },
+          { name: 'product_volume_cm3', desc: 'Calculated length × height × width in cubic centimeters' },
+          { name: 'weight_tier', desc: '4 bands: Light (<500g), Medium (500g-2kg), Heavy (2-10kg), Bulky (>10kg)' }
+        ],
+        tests: ['unique(product_id)', 'not_null(product_id)']
+      },
+      dim_date: {
+        title: 'dim_date', badge: 'Calendar Spine · 852 Rows',
+        grain: '1 row per calendar day (2016-09-01 to 2018-12-31)',
+        clustering: 'Synthetically generated via Snowflake GENERATOR(ROWCOUNT => 852)',
+        metrics: [
+          { name: 'date_key', desc: 'Integer surrogate key formatted as YYYYMMDD (e.g., 20171124)' },
+          { name: 'year_quarter / year_month', desc: 'Pre-formatted fiscal period labels (e.g., 2017-Q4, 2017-11)' },
+          { name: 'is_weekend', desc: '1 for Friday-Sunday (DAYOFWEEKISO >= 5), 0 for Monday-Thursday' }
+        ],
+        tests: ['unique(date_key)', 'not_null(date_key)']
+      }
+    };
+
+    let selectedNodeId = 'fact_orders';
+    let waveTimer = null;
+
+    // =========================================================================
+    // RENDER DAG NODES & SVG BEZIER EDGES
+    // =========================================================================
+    function renderDag() {
+      const nodesContainer = document.getElementById('dag-nodes-group');
+      const edgesGroup = document.getElementById('dag-edges-group');
+      nodesContainer.innerHTML = '';
+      edgesGroup.innerHTML = '';
+
+      const nodeWidth = 225;
+      const nodeHeight = 46;
+
+      // Render Nodes
+      NODES.forEach(node => {
+        const div = document.createElement('div');
+        div.id = `node-${node.id}`;
+        div.style.left = `${node.x}px`;
+        div.style.top = `${node.y}px`;
+        div.style.width = `${nodeWidth}px`;
+        div.style.height = `${nodeHeight}px`;
+
+        let badgeColor = 'bg-emerald-500/20 text-emerald-300';
+        let borderBase = 'border-emerald-500/40 hover:border-emerald-400';
+        let dotColor = 'bg-emerald-400';
+        let layerTag = 'SRC';
+
+        if (node.layer === 'staging') {
+          badgeColor = 'bg-sky-500/20 text-sky-300';
+          borderBase = 'border-sky-500/40 hover:border-sky-400';
+          dotColor = 'bg-sky-400';
+          layerTag = 'VIEW';
+        } else if (node.layer === 'mart') {
+          badgeColor = 'bg-amber-500/20 text-amber-300';
+          borderBase = 'border-amber-500/40 hover:border-amber-400';
+          dotColor = 'bg-amber-400';
+          layerTag = 'TBL';
+        }
+
+        div.className = `node-card absolute cursor-pointer rounded-lg bg-slate-900/95 border ${borderBase} px-3 flex items-center justify-between shadow-md`;
+        div.onclick = () => selectNode(node.id);
+
+        div.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+            <span class="font-mono text-xs font-semibold text-slate-100 truncate">${node.label}</span>
+          </div>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${badgeColor} shrink-0 ml-1">${layerTag}</span>
+        `;
+        nodesContainer.appendChild(div);
+      });
+
+      // Render SVG Cubic Bezier Edges
+      const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+      EDGES.forEach((edge, idx) => {
+        const src = nodeMap[edge.from];
+        const dst = nodeMap[edge.to];
+        if (!src || !dst) return;
+
+        let x1, y1, x2, y2, d;
+        // Special vertical-ish loop for mart-to-mart dependencies (e.g., fact_orders -> fact_orderitems)
+        if (src.layer === 'mart' && dst.layer === 'mart') {
+          x1 = src.x + nodeWidth;
+          y1 = src.y + nodeHeight / 2;
+          x2 = dst.x + nodeWidth;
+          y2 = dst.y + nodeHeight / 2;
+          const bulge = 32;
+          d = `M ${x1} ${y1} C ${x1 + bulge} ${y1}, ${x2 + bulge} ${y2}, ${x2} ${y2}`;
+        } else {
+          x1 = src.x + nodeWidth;
+          y1 = src.y + nodeHeight / 2;
+          x2 = dst.x;
+          y2 = dst.y + nodeHeight / 2;
+          const dx = (x2 - x1) * 0.5;
+          d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        }
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('id', `edge-${idx}`);
+        path.setAttribute('data-from', edge.from);
+        path.setAttribute('data-to', edge.to);
+        path.setAttribute('data-type', edge.type);
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', '#334155');
+        path.setAttribute('stroke-width', '1.6');
+        path.setAttribute('marker-end', 'url(#arrow-default)');
+        path.classList.add('edge-path');
+        edgesGroup.appendChild(path);
+      });
+
+      selectNode(selectedNodeId);
+    }
+
+    // =========================================================================
+    // NODE SELECTION & LINEAGE HIGHLIGHTING
+    // =========================================================================
+    function getUpstream(nodeId, visited = new Set()) {
+      EDGES.forEach(e => {
+        if (e.to === nodeId && !visited.has(e.from)) {
+          visited.add(e.from);
+          getUpstream(e.from, visited);
+        }
+      });
+      return visited;
+    }
+
+    function getDownstream(nodeId, visited = new Set()) {
+      EDGES.forEach(e => {
+        if (e.from === nodeId && !visited.has(e.to)) {
+          visited.add(e.to);
+          getDownstream(e.to, visited);
+        }
+      });
+      return visited;
+    }
+
+    function selectNode(nodeId) {
+      if (waveTimer) {
+        clearInterval(waveTimer);
+        waveTimer = null;
+        document.getElementById('wave-status-banner').classList.add('hidden');
+      }
+
+      selectedNodeId = nodeId;
+      const upstream = getUpstream(nodeId);
+      const downstream = getDownstream(nodeId);
+
+      // Update Node Styling
+      NODES.forEach(n => {
+        const el = document.getElementById(`node-${n.id}`);
+        el.classList.remove('wave-active', 'ring-2', 'ring-white', 'opacity-25');
+        if (n.id === nodeId) {
+          el.classList.add('ring-2', 'ring-white');
+        } else if (!upstream.has(n.id) && !downstream.has(n.id)) {
+          el.classList.add('opacity-25');
+        }
+      });
+
+      // Update Edge Styling
+      document.querySelectorAll('.edge-path').forEach(path => {
+        const from = path.getAttribute('data-from');
+        const to = path.getAttribute('data-to');
+        const type = path.getAttribute('data-type');
+
+        const isUpstreamEdge = (to === nodeId || upstream.has(to)) && (from === nodeId || upstream.has(from));
+        const isDownstreamEdge = (from === nodeId || downstream.has(from)) && (to === nodeId || downstream.has(to));
+
+        if (isUpstreamEdge) {
+          const color = type === 'source' ? '#10B981' : '#38BDF8';
+          const marker = type === 'source' ? 'url(#arrow-source)' : 'url(#arrow-ref)';
+          path.setAttribute('stroke', color);
+          path.setAttribute('stroke-width', '2.5');
+          path.setAttribute('opacity', '1');
+          path.setAttribute('marker-end', marker);
+        } else if (isDownstreamEdge) {
+          path.setAttribute('stroke', '#F59E0B');
+          path.setAttribute('stroke-width', '2.5');
+          path.setAttribute('opacity', '1');
+          path.setAttribute('marker-end', 'url(#arrow-downstream)');
+        } else {
+          path.setAttribute('stroke', '#1E293B');
+          path.setAttribute('stroke-width', '1.2');
+          path.setAttribute('opacity', '0.25');
+          path.setAttribute('marker-end', 'url(#arrow-default)');
+        }
+      });
+
+      renderInspector(nodeId, upstream, downstream);
+    }
+
+    function resetSelection() {
+      if (waveTimer) {
+        clearInterval(waveTimer);
+        waveTimer = null;
+        document.getElementById('wave-status-banner').classList.add('hidden');
+      }
+      document.getElementById('dag-search').value = '';
+      NODES.forEach(n => {
+        const el = document.getElementById(`node-${n.id}`);
+        el.classList.remove('wave-active', 'ring-2', 'ring-white', 'opacity-25');
+      });
+      document.querySelectorAll('.edge-path').forEach(path => {
+        const type = path.getAttribute('data-type');
+        path.setAttribute('stroke', type === 'source' ? '#059669' : '#0284C7');
+        path.setAttribute('stroke-width', '1.6');
+        path.setAttribute('opacity', '0.65');
+        path.setAttribute('marker-end', type === 'source' ? 'url(#arrow-source)' : 'url(#arrow-ref)');
+      });
+    }
+
+    function handleSearch(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        selectNode(selectedNodeId);
+        return;
+      }
+      NODES.forEach(n => {
+        const el = document.getElementById(`node-${n.id}`);
+        el.classList.remove('ring-2', 'ring-white', 'opacity-25');
+        if (n.label.toLowerCase().includes(q) || n.description.toLowerCase().includes(q)) {
+          el.classList.add('ring-2', 'ring-sky-400');
+        } else {
+          el.classList.add('opacity-25');
+        }
+      });
+    }
+
+    // =========================================================================
+    // INSPECTOR PANEL RENDERER
+    // =========================================================================
+    function renderInspector(nodeId, upstreamSet, downstreamSet) {
+      const node = NODES.find(n => n.id === nodeId);
+      if (!node) return;
+
+      const directIn = EDGES.filter(e => e.to === nodeId);
+      const directOut = EDGES.filter(e => e.from === nodeId);
+
+      let layerPill = '<span class="px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">RAW SOURCE</span>';
+      if (node.layer === 'staging') {
+        layerPill = '<span class="px-2 py-0.5 rounded text-[11px] font-mono bg-sky-500/20 text-sky-300 border border-sky-500/30">STAGING VIEW · WAVE 1</span>';
+      } else if (node.layer === 'mart') {
+        layerPill = `<span class="px-2 py-0.5 rounded text-[11px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">STAR SCHEMA MART · WAVE ${node.wave}</span>`;
+      }
+
+      const inBadges = directIn.length
+        ? directIn.map(e => {
+            const isSrc = e.type === 'source';
+            return `<button onclick="selectNode('${e.from}')" class="px-2 py-1 rounded text-[11px] font-mono ${isSrc ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'} border hover:brightness-125 transition">
+              ${isSrc ? 'source' : 'ref'}('${e.from}')
+            </button>`;
+          }).join('')
+        : '<span class="text-xs text-slate-500 italic">None (Root source / generator)</span>';
+
+      const outBadges = directOut.length
+        ? directOut.map(e => `
+            <button onclick="selectNode('${e.to}')" class="px-2 py-1 rounded text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:brightness-125 transition">
+              ➔ ${e.to}
+            </button>`).join('')
+        : '<span class="text-xs text-slate-500 italic">Terminal Mart (Consumed by Power BI)</span>';
+
+      document.getElementById('inspector-content').innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              ${layerPill}
+              <span class="text-xs font-mono text-slate-400">${node.rows}</span>
+            </div>
+            <h2 class="text-lg font-mono font-bold text-white">${node.label}</h2>
+            <p class="text-[11px] font-mono text-slate-400 mt-0.5">${node.file}</p>
+          </div>
+
+          <p class="text-xs text-slate-300 leading-relaxed bg-slate-900/80 border border-slate-800 rounded-lg p-3">
+            ${node.description}
+          </p>
+
+          <!-- Metadata Grid -->
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+              <span class="block text-[10px] uppercase tracking-wider text-slate-500">Target Schema</span>
+              <span class="font-mono text-slate-200 font-medium">${node.schema}</span>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+              <span class="block text-[10px] uppercase tracking-wider text-slate-500">Materialization</span>
+              <span class="font-mono text-slate-200 font-medium">${node.materialization}</span>
+            </div>
+          </div>
+
+          <!-- Upstream Connections -->
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Upstream Inputs (FROM / JOIN)</span>
+            <div class="flex flex-wrap gap-1.5">${inBadges}</div>
+          </div>
+
+          <!-- Downstream Dependents -->
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Downstream Dependents</span>
+            <div class="flex flex-wrap gap-1.5">${outBadges}</div>
+          </div>
+
+          <!-- SQL Snippet -->
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Key SQL / Jinja Logic</span>
+            <pre class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-[11px] font-mono text-sky-200 overflow-x-auto leading-relaxed">${escapeHtml(node.sqlHighlight)}</pre>
+          </div>
+
+          <!-- Snowflake Functions & Tests -->
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Snowflake Functions &amp; dbt Tests</span>
+            <div class="flex flex-wrap gap-1.5">
+              ${node.functions.map(f => `<span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-[11px] font-mono text-purple-300">${escapeHtml(f)}</span>`).join('')}
+              ${node.tests.map(t => `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono text-emerald-300">✓ ${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // ANIMATE DBT BUILD EXECUTION WAVES
+    // =========================================================================
+    function animateWaves() {
+      if (waveTimer) clearInterval(waveTimer);
+
+      const banner = document.getElementById('wave-status-banner');
+      banner.classList.remove('hidden');
+
+      const steps = [
+        {
+          wave: 1,
+          text: 'Wave 1/3: Building 8 Staging Views + dim_date in parallel (4 threads)...',
+          filter: n => n.wave === 1
+        },
+        {
+          wave: 2,
+          text: 'Wave 2/3: Materializing dim_customer, dim_seller, dim_product & fact_orders...',
+          filter: n => n.wave === 2
+        },
+        {
+          wave: 3,
+          text: 'Wave 3/3: Building fact_orderitems + Running 17 dbt data quality tests (PASS)...',
+          filter: n => n.wave === 3
+        }
+      ];
+
+      let currentStep = 0;
+
+      function runStep() {
+        const step = steps[currentStep];
+        banner.textContent = step.text;
+
+        NODES.forEach(n => {
+          const el = document.getElementById(`node-${n.id}`);
+          el.classList.remove('wave-active', 'ring-2', 'ring-white', 'opacity-25');
+          if (step.filter(n)) {
+            el.classList.add('wave-active', 'ring-2', 'ring-sky-400');
+          } else if (n.wave > step.wave || n.wave === 0) {
+            el.classList.add('opacity-35');
+          }
+        });
+
+        document.querySelectorAll('.edge-path').forEach(path => {
+          const to = path.getAttribute('data-to');
+          const targetNode = NODES.find(n => n.id === to);
+          if (targetNode && step.filter(targetNode)) {
+            path.setAttribute('stroke', '#38BDF8');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('opacity', '1');
+            path.setAttribute('marker-end', 'url(#arrow-ref)');
+          } else {
+            path.setAttribute('stroke', '#334155');
+            path.setAttribute('stroke-width', '1.4');
+            path.setAttribute('opacity', '0.3');
+          }
+        });
+
+        currentStep++;
+        if (currentStep >= steps.length) {
+          clearInterval(waveTimer);
+          waveTimer = null;
+          setTimeout(() => {
+            banner.textContent = '✓ dbt build complete: 14 models built, 17/17 tests passed!';
+          }, 1800);
+        }
+      }
+
+      runStep();
+      waveTimer = setInterval(runStep, 2200);
+    }
+
+    // =========================================================================
+    // ERD INSPECTOR & TAB SWITCHING
+    // =========================================================================
+    function selectErdTable(tableKey) {
+      document.querySelectorAll('.erd-card').forEach(card => {
+        card.classList.remove('border-amber-400', 'ring-2', 'ring-amber-400/50');
+        if (card.id.includes('fact_')) {
+          card.classList.add('border-amber-500/70');
+        } else {
+          card.classList.add('border-slate-700');
+        }
+      });
+
+      const activeCard = document.getElementById(`erd-card-${tableKey}`);
+      if (activeCard) {
+        activeCard.classList.remove('border-slate-700', 'border-amber-500/70');
+        activeCard.classList.add('border-amber-400', 'ring-2', 'ring-amber-400/50');
+      }
+
+      const info = ERD_DETAILS[tableKey];
+      if (!info) return;
+
+      document.getElementById('erd-inspector').innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              ${info.badge}
+            </span>
+            <h3 class="text-xl font-mono font-bold text-white mt-2">${info.title}</h3>
+            <p class="text-xs text-slate-400 mt-1"><strong class="text-slate-200">Grain:</strong> ${info.grain}</p>
+            <p class="text-xs font-mono text-purple-300 mt-0.5">${info.clustering}</p>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Engineered Columns &amp; Business Logic</span>
+            <div class="space-y-2">
+              ${info.metrics.map(m => `
+                <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+                  <div class="font-mono text-xs font-semibold text-sky-300">${m.name}</div>
+                  <div class="text-xs text-slate-400 mt-0.5">${m.desc}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Automated schema.yml Assertions</span>
+            <div class="flex flex-wrap gap-1.5">
+              ${info.tests.map(t => `<span class="px-2 py-1 rounded bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono text-emerald-300">✓ ${t}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function switchTab(tabName) {
+      ['dag', 'erd', 'arch'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.classList.add('bg-sky-500', 'text-slate-950', 'shadow-sm');
+          btn.classList.remove('text-slate-300', 'hover:text-white');
+        } else {
+          view.classList.add('hidden');
+          btn.classList.remove('bg-sky-500', 'text-slate-950', 'shadow-sm');
+          btn.classList.add('text-slate-300', 'hover:text-white');
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDag();
+      selectErdTable('fact_orders');
+    });
+  </script>
+</body>
+</html>
