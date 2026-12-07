@@ -8,15 +8,14 @@
 [![Power BI](https://img.shields.io/badge/Power_BI-Executive_BI-F2C811?style=for-the-badge&logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 [![Python](https://img.shields.io/badge/Python-Pandas_%26_SQLAlchemy-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-8.0_Legacy_DW-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![dbt CI/CD](https://github.com/zulmurdock/olist-supply-chain-sla-analytics/actions/workflows/dbt_ci.yml/badge.svg?branch=main)](https://github.com/zulmurdock/olist-supply-chain-sla-analytics/actions/workflows/dbt_ci.yml)
+[![dbt CI/CD](https://img.shields.io/github/actions/workflow/status/zulmurdock/olist-supply-chain-sla-analytics/dbt_ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=DBT_CI%2FCD)](https://github.com/zulmurdock/olist-supply-chain-sla-analytics/actions/workflows/dbt_ci.yml)
 [![Live Architecture Explorer](https://img.shields.io/badge/Interactive_DAG_%26_Architecture-Live_Demo-29B5E8?style=for-the-badge&logo=snowflake&logoColor=white)](https://zulmurdock.github.io/olist-supply-chain-sla-analytics/)
 
 *Transforming **99,441 e-commerce orders** and **112,650 line items** into a tested, clustered dimensional star schema driving executive SLA & delivery bottleneck intelligence.*
 
 </div>
 
-[![Live Architecture Explorer](https://img.shields.io/badge/Interactive_DAG_%26_Architecture-Live_Demo-29B5E8?style=for-the-badge&logo=snowflake&logoColor=white)](https://zulmurdock.github.io/olist-supply-chain-sla-analytics/)
----
+
 
 ## Project Summary
 
