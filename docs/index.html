@@ -209,7 +209,7 @@
               Olist Supply Chain Cloud ELT &amp; Lineage Explorer
             </h1>
             <span class="px-2 py-0.5 text-[11px] font-mono rounded bg-[#151B24] text-[#8B949E] hairline-border">
-              OLIST_DW · dbt 1.13 · Power BI
+              OLIST_DW · dbt 1.13 · GitHub Actions CI · Power BI
             </span>
           </div>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8B949E] mt-0.5 tabular-nums">
@@ -221,12 +221,12 @@
             <span class="text-white/15">•</span>
             <span><strong class="text-amber-400 font-medium">6</strong> star-schema marts</span>
             <span class="text-white/15">•</span>
-            <span><strong class="text-violet-400 font-medium">17</strong> schema tests</span>
+            <span><strong class="text-violet-400 font-medium">21</strong> schema tests</span>
           </div>
         </div>
       </div>
 
-      <!-- Right: Segmented View Switcher + GitHub Link -->
+      <!-- Right: Segmented View Switcher + Live CI Pill + GitHub Link -->
       <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
         <nav aria-label="Architecture Views" class="inline-flex items-center bg-[#0F141B] p-1 rounded-lg hairline-border overflow-x-auto max-w-full">
           <button id="nav-dag" onclick="setActiveView('dag')" class="view-tab px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-2 whitespace-nowrap bg-[#1C2430] text-[#F0F6FC] shadow-sm">
@@ -242,6 +242,13 @@
             <kbd>3</kbd>
           </button>
         </nav>
+
+        <a href="https://github.com/zulmurdock/olist-supply-chain-sla-analytics/actions/workflows/dbt_ci.yml" target="_blank" rel="noopener noreferrer"
+           title="Inspect live GitHub Actions dbt CI/CD pipeline runs"
+           class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/30 text-xs font-mono text-emerald-300 transition">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>CI/CD: 21/21</span>
+        </a>
 
         <a href="https://github.com/zulmurdock/olist-supply-chain-sla-analytics" target="_blank" rel="noopener noreferrer"
            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F141B] hover:bg-[#151B24] hairline-border text-xs font-medium text-[#8B949E] hover:text-[#F0F6FC] transition">
@@ -297,7 +304,7 @@
           </div>
           <div class="flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-xs bg-violet-500/20 border border-violet-400 inline-block"></span>
-            <span>Schema Tests (<span class="font-mono text-violet-400">17</span>)</span>
+            <span>Schema Tests (<span class="font-mono text-violet-400">21</span>)</span>
           </div>
         </div>
 
@@ -379,10 +386,10 @@
             <div class="flex items-center gap-2 min-w-0">
               <span id="terminal-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               <span id="terminal-output" class="text-[#8B949E] truncate">
-                <span class="text-[#F0F6FC]">$ dbt build --threads 4</span> — Ready. Select any node or press Space to simulate execution waves.
+                <span class="text-[#F0F6FC]">$ dbt build --target ci --threads 4</span> — Ready. Select any node or press Space to simulate execution waves.
               </span>
             </div>
-            <span id="terminal-timer" class="text-[#8B949E] tabular-nums shrink-0">14 models · 17 tests</span>
+            <span id="terminal-timer" class="text-[#8B949E] tabular-nums shrink-0">14 models · 21 tests</span>
           </div>
         </div>
 
@@ -424,7 +431,7 @@
         <div class="xl:col-span-8 bg-[#0F141B] hairline-border rounded-xl overflow-hidden flex flex-col">
           <div class="px-4 py-2 hairline-b bg-[#121821] flex items-center justify-between text-[11px] text-[#8B949E]">
             <span>Single-direction <code class="text-amber-400 font-mono">1 : *</code> VertiPaq filter propagation</span>
-            <span class="font-mono">6 Materialized Tables · OLIST_DW.ANALYTICS</span>
+            <span class="font-mono">6 Materialized Tables · OLIST_DW.DBT_DEV / DBT_CI</span>
           </div>
 
           <div class="overflow-x-auto flex-1 dot-matrix p-4 flex items-center justify-center">
@@ -456,11 +463,11 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 hairline-b">
           <div>
             <span class="text-[11px] font-mono uppercase tracking-wider text-sky-400">Architectural Modernization</span>
-            <h2 class="text-base sm:text-lg font-semibold text-[#F0F6FC] mt-0.5">Legacy Local MySQL ETL vs. Cloud-Native Snowflake + dbt ELT</h2>
+            <h2 class="text-base sm:text-lg font-semibold text-[#F0F6FC] mt-0.5">Legacy Local MySQL ETL vs. Cloud-Native Snowflake + dbt + CI/CD ELT</h2>
           </div>
           <div class="inline-flex items-center bg-[#090C10] p-1 rounded-lg hairline-border self-start sm:self-auto">
             <button onclick="setArchMode('elt')" id="arch-btn-elt" class="px-3 py-1.5 rounded-md text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">
-              v2: Cloud ELT (Active)
+              v2: Cloud ELT + CI/CD (Active)
             </button>
             <button onclick="setArchMode('etl')" id="arch-btn-etl" class="px-3 py-1.5 rounded-md text-xs font-medium text-[#8B949E] hover:text-[#F0F6FC] transition">
               v1: Local MySQL ETL
@@ -707,10 +714,10 @@
         tests: ['Joined with raw_products in stg_products']
       },
 
-      // Column 2: 8 dbt Staging Views (OLIST_DW.DBT_DEV)
+      // Column 2: 8 dbt Staging Views (OLIST_DW.DBT_DEV / DBT_CI)
       {
         id: 'stg_orders', label: 'stg_orders', layer: 'staging', wave: 1, x: 342, y: 48,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '99,441',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '99,441',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_orders.sql',
         desc: 'Formats purchase_date_key (YYYYMMDD), extracts purchase_hour (0-23), and backfills 14 delivered orders missing order_approved_at using purchase timestamp.',
         sql: "SELECT\n  order_id, customer_id,\n  TO_NUMBER(TO_CHAR(order_purchase_timestamp, 'YYYYMMDD')) AS purchase_date_key,\n  order_status, order_purchase_timestamp,\n  IFF(order_status = 'delivered' AND order_approved_at IS NULL,\n      order_purchase_timestamp, order_approved_at) AS order_approved_at,\n  HOUR(order_purchase_timestamp) AS purchase_hour\nFROM {{ source('olist_raw', 'raw_orders') }}",
@@ -719,7 +726,7 @@
       },
       {
         id: 'stg_order_items', label: 'stg_order_items', layer: 'staging', wave: 1, x: 342, y: 124,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '112,650',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '112,650',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_order_items.sql',
         desc: 'Clean projection of line-item pricing, freight charges, and contractual seller shipping_limit_date.',
         sql: "SELECT\n  order_id, order_item_id, product_id, seller_id,\n  shipping_limit_date, price, freight_value\nFROM {{ source('olist_raw', 'raw_order_items') }}",
@@ -728,7 +735,7 @@
       },
       {
         id: 'stg_order_payments', label: 'stg_order_payments', layer: 'staging', wave: 1, x: 342, y: 200,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '99,440',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '99,440',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_order_payments.sql',
         desc: 'Aggregates multi-tender payments to strictly 1 row per order_id and uses Snowflake MAX_BY() to select the payment_type with the largest dollar share.',
         sql: "SELECT\n  order_id,\n  ROUND(SUM(payment_value), 2) AS total_payment_value,\n  MAX(payment_installments) AS payment_installments_max,\n  MAX_BY(payment_type, payment_value) AS primary_payment_type\nFROM {{ source('olist_raw', 'raw_order_payments') }}\nGROUP BY 1",
@@ -737,7 +744,7 @@
       },
       {
         id: 'stg_order_reviews', label: 'stg_order_reviews', layer: 'staging', wave: 1, x: 342, y: 276,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '98,673',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '98,673',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_order_reviews.sql',
         desc: 'Deduplicates orders with multiple customer reviews using Snowflake QUALIFY ROW_NUMBER() to keep only the latest survey score.',
         sql: "SELECT order_id, review_score\nFROM {{ source('olist_raw', 'raw_order_reviews') }}\nQUALIFY ROW_NUMBER() OVER (\n  PARTITION BY order_id ORDER BY review_creation_date DESC\n) = 1",
@@ -746,7 +753,7 @@
       },
       {
         id: 'stg_customers', label: 'stg_customers', layer: 'staging', wave: 1, x: 342, y: 352,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '99,441',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '99,441',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_customers.sql',
         desc: 'Standardizes city casing via INITCAP() and maps all 27 Brazilian state codes into the 5 official IBGE macro-regions.',
         sql: "SELECT\n  customer_id, customer_unique_id, customer_zip_code_prefix,\n  INITCAP(customer_city) AS customer_city, customer_state,\n  CASE WHEN customer_state IN ('SP','RJ','MG','ES') THEN 'Southeast' ... END AS customer_region\nFROM {{ source('olist_raw', 'raw_customers') }}",
@@ -755,7 +762,7 @@
       },
       {
         id: 'stg_geolocation', label: 'stg_geolocation', layer: 'staging', wave: 1, x: 342, y: 428,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '19,015',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '19,015',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_geolocation.sql',
         desc: 'Collapses 1,000,163 raw GPS readings into 19,015 unique zip-code prefix centroid coordinates (AVG lat/lng), feeding both dim_customer and dim_seller.',
         sql: "SELECT\n  geolocation_zip_code_prefix,\n  AVG(geolocation_lat) AS lat,\n  AVG(geolocation_lng) AS lng\nFROM {{ source('olist_raw', 'raw_geolocation') }}\nGROUP BY 1",
@@ -764,7 +771,7 @@
       },
       {
         id: 'stg_sellers', label: 'stg_sellers', layer: 'staging', wave: 1, x: 342, y: 504,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '3,095',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '3,095',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_sellers.sql',
         desc: 'Normalizes seller city names via INITCAP() and assigns seller_region macro-regions.',
         sql: "SELECT\n  seller_id, seller_zip_code_prefix,\n  INITCAP(seller_city) AS seller_city, seller_state,\n  CASE WHEN seller_state IN ('SP','RJ','MG','ES') THEN 'Southeast' ... END AS seller_region\nFROM {{ source('olist_raw', 'raw_sellers') }}",
@@ -773,7 +780,7 @@
       },
       {
         id: 'stg_products', label: 'stg_products', layer: 'staging', wave: 1, x: 342, y: 580,
-        schema: 'OLIST_DW.DBT_DEV', mat: 'VIEW (+materialized: view)', rows: '32,951',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'VIEW (+materialized: view)', rows: '32,951',
         cluster: 'Virtual View', file: 'olist_dbt/models/staging/stg_products.sql',
         desc: 'Joins English translations (patching missing pc_gamer & kitchen appliance labels), formats Title Case names, and imputes NULL dimensions via dataset MEDIAN().',
         sql: "WITH medians AS (\n  SELECT MEDIAN(product_weight_g) AS med_weight, ... FROM {{ source('olist_raw', 'raw_products') }}\n)\nSELECT p.product_id,\n  INITCAP(REPLACE(COALESCE(t.C2, 'uncategorized'), '_', ' ')) AS category_name_en,\n  COALESCE(p.product_weight_g, m.med_weight) AS product_weight_g\nFROM {{ source('olist_raw', 'raw_products') }} p CROSS JOIN medians m\nLEFT JOIN {{ source('olist_raw', 'raw_category_translation') }} t ON p.product_category_name = t.C1",
@@ -781,10 +788,10 @@
         tests: ['Feeds dim_product']
       },
 
-      // Column 3: 6 Star Schema Mart Tables (OLIST_DW.DBT_DEV / ANALYTICS)
+      // Column 3: 6 Star Schema Mart Tables (OLIST_DW.DBT_DEV / DBT_CI)
       {
         id: 'fact_orders', label: 'fact_orders', layer: 'mart', wave: 2, x: 666, y: 65,
-        schema: 'OLIST_DW.ANALYTICS', mat: 'TABLE (Clustered)', rows: '99,441',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'TABLE (Clustered)', rows: '99,441',
         cluster: "DATE_TRUNC('MONTH', order_purchase_timestamp)", file: 'olist_dbt/models/marts/fact_orders.sql',
         desc: 'Central order-grain fact table computing approval_hrs, seller_handling_hrs, carrier_transit_hrs, days_vs_estimate (against 23:59:59 end-of-day), is_on_time, and 6 SLA delay buckets.',
         sql: "{{ config(cluster_by=[\"DATE_TRUNC('MONTH', order_purchase_timestamp)\"]) }}\n\nROUND(GREATEST(0, DATEDIFF('second', order_approved_at, order_delivered_carrier_date) / 3600.0), 2) AS seller_handling_hrs,\nIFF(is_delivered_valid = 1, IFF(order_delivered_customer_date <= est_end_of_day, 1, 0), NULL) AS is_on_time",
@@ -793,7 +800,7 @@
       },
       {
         id: 'fact_orderitems', label: 'fact_orderitems', layer: 'mart', wave: 3, x: 666, y: 170,
-        schema: 'OLIST_DW.ANALYTICS', mat: 'TABLE (Clustered)', rows: '112,650',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'TABLE (Clustered)', rows: '112,650',
         cluster: "DATE_TRUNC('MONTH', shipping_limit_date)", file: 'olist_dbt/models/marts/fact_orderitems.sql',
         desc: 'Line-item fact table computing exact HAVERSINE() shipping distance (km), freight_to_price_pct, interstate shipment flags, and contractual seller_missed_cutoff SLA breaches.',
         sql: "{{ config(cluster_by=[\"DATE_TRUNC('MONTH', shipping_limit_date)\"]) }}\n\nROUND(HAVERSINE(s.seller_lat, s.seller_lng, c.customer_lat, c.customer_lng), 2) AS shipping_distance_km,\nIFF(o.order_delivered_carrier_date > oi.shipping_limit_date, 1, 0) AS seller_missed_cutoff",
@@ -802,7 +809,7 @@
       },
       {
         id: 'dim_customer', label: 'dim_customer', layer: 'mart', wave: 2, x: 666, y: 275,
-        schema: 'OLIST_DW.ANALYTICS', mat: 'TABLE (+materialized: table)', rows: '99,441',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'TABLE (+materialized: table)', rows: '99,441',
         cluster: 'Standard Table', file: 'olist_dbt/models/marts/dim_customer.sql',
         desc: 'Customer dimension combining standardized IBGE macro-regions from stg_customers with zip-code centroid coordinates (customer_lat, customer_lng) from stg_geolocation.',
         sql: "SELECT c.*, g.lat AS customer_lat, g.lng AS customer_lng\nFROM {{ ref('stg_customers') }} c\nLEFT JOIN {{ ref('stg_geolocation') }} g\n  ON c.customer_zip_code_prefix = g.geolocation_zip_code_prefix",
@@ -811,7 +818,7 @@
       },
       {
         id: 'dim_seller', label: 'dim_seller', layer: 'mart', wave: 2, x: 666, y: 380,
-        schema: 'OLIST_DW.ANALYTICS', mat: 'TABLE (+materialized: table)', rows: '3,095',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'TABLE (+materialized: table)', rows: '3,095',
         cluster: 'Standard Table', file: 'olist_dbt/models/marts/dim_seller.sql',
         desc: 'Merchant dimension enriching stg_sellers with origin coordinates (seller_lat, seller_lng) for HAVERSINE distance and interstate route analytics.',
         sql: "SELECT s.*, g.lat AS seller_lat, g.lng AS seller_lng\nFROM {{ ref('stg_sellers') }} s\nLEFT JOIN {{ ref('stg_geolocation') }} g\n  ON s.seller_zip_code_prefix = g.geolocation_zip_code_prefix",
@@ -820,7 +827,7 @@
       },
       {
         id: 'dim_product', label: 'dim_product', layer: 'mart', wave: 2, x: 666, y: 485,
-        schema: 'OLIST_DW.ANALYTICS', mat: 'TABLE (+materialized: table)', rows: '32,951',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'TABLE (+materialized: table)', rows: '32,951',
         cluster: 'Standard Table', file: 'olist_dbt/models/marts/dim_product.sql',
         desc: 'SKU dimension calculating cubic package volume (product_volume_cm3) and segmenting items into 4 shipping weight bands (Light, Medium, Heavy, Bulky).',
         sql: "SELECT *,\n  (product_length_cm * product_height_cm * product_width_cm) AS product_volume_cm3,\n  CASE WHEN product_weight_g <= 500 THEN 'Light (<500g)' ... END AS weight_tier\nFROM {{ ref('stg_products') }}",
@@ -829,7 +836,7 @@
       },
       {
         id: 'dim_date', label: 'dim_date', layer: 'mart', wave: 1, x: 666, y: 590,
-        schema: 'OLIST_DW.ANALYTICS', mat: 'TABLE (+materialized: table)', rows: '852',
+        schema: 'OLIST_DW.DBT_DEV / DBT_CI', mat: 'TABLE (+materialized: table)', rows: '852',
         cluster: 'Synthetic Spine', file: 'olist_dbt/models/marts/dim_date.sql',
         desc: 'Standalone calendar table generated in Snowflake via GENERATOR(ROWCOUNT => 852) covering 2016-09-01 to 2018-12-31 with YYYYMMDD date_key and is_weekend flags.',
         sql: "WITH date_spine AS (\n  SELECT DATEADD('day', SEQ4(), '2016-09-01'::DATE) AS full_date\n  FROM TABLE(GENERATOR(ROWCOUNT => 852))\n)\nSELECT TO_NUMBER(TO_CHAR(full_date, 'YYYYMMDD')) AS date_key, ...",
@@ -1079,7 +1086,6 @@
 
         let x1, y1, x2, y2, d;
         if (s.layer === 'mart' && t.layer === 'mart') {
-          // Right-side feedback loop for mart -> mart dependencies (e.g., fact_orders -> fact_orderitems)
           x1 = s.x + W;
           y1 = s.y + H / 2;
           x2 = t.x + W;
@@ -1195,7 +1201,7 @@
         p.setAttribute('marker-end', kind === 'source' ? 'url(#mk-source)' : 'url(#mk-ref)');
       });
       document.getElementById('terminal-output').innerHTML =
-        '<span class="text-[#F0F6FC]">$ dbt build --threads 4</span> — Showing full 23-node lineage graph.';
+        '<span class="text-[#F0F6FC]">$ dbt build --target ci --threads 4</span> — Showing full 23-node lineage graph.';
     }
 
     function filterDagNodes(term) {
@@ -1330,7 +1336,7 @@
         {
           wave: 1,
           time: '0.0s → 1.2s',
-          log: '<span class="text-sky-400">[Wave 1/3]</span> Compiling 8 staging views + dim_date in parallel across 4 threads...',
+          log: '<span class="text-sky-400">[Wave 1/3]</span> Compiling 8 staging views + dim_date in OLIST_DW.DBT_CI across 4 threads...',
           match: n => n.wave === 1
         },
         {
@@ -1342,7 +1348,7 @@
         {
           wave: 3,
           time: '2.6s → 3.8s',
-          log: '<span class="text-violet-400">[Wave 3/3]</span> Building fact_orderitems (HAVERSINE + cutoffs) &amp; verifying 17 schema.yml assertions...',
+          log: '<span class="text-violet-400">[Wave 3/3]</span> Building fact_orderitems (HAVERSINE + cutoffs) &amp; verifying 21 schema.yml assertions...',
           match: n => n.wave === 3
         }
       ];
@@ -1388,7 +1394,7 @@
           simInterval = null;
           setTimeout(() => {
             termDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-            termOut.innerHTML = '<span class="text-emerald-400 font-semibold">✓ Completed successfully:</span> 14 models built (8 views, 6 tables) · 17/17 data tests PASS (0 errors).';
+            termOut.innerHTML = '<span class="text-emerald-400 font-semibold">✓ Completed successfully:</span> 14 models built (8 views, 6 tables) · 21/21 data tests PASS (0 errors).';
             termTimer.textContent = 'Done in 3.84s';
             DAG_NODES.forEach(n => {
               const el = document.getElementById(`dag-node-${n.id}`);
@@ -1596,9 +1602,9 @@
           desc: 'Heavy joins, HAVERSINE() great-circle distance math, and QUALIFY deduplication execute inside Snowflake cloud compute rather than laptop RAM.'
         },
         {
-          step: '03 · GOVERN & TEST', badge: 'dbt Core 1.13', accent: 'text-violet-400',
-          title: '14 Models & 17 Assertions',
-          desc: 'Modular 8 staging views -> 6 clustered star-schema marts gated by 17 automated unique, not_null, accepted_values, and relationships tests.'
+          step: '03 · GOVERN & CI/CD', badge: 'GitHub Actions + dbt', accent: 'text-violet-400',
+          title: '14 Models & 21 CI Tests',
+          desc: 'Two-stage GitHub Actions pipeline runs offline dbt parse/ls and live Snowflake dbt build (OLIST_DW.DBT_CI) enforcing 21 unique, not_null, accepted_values, and FK tests.'
         },
         {
           step: '04 · BI & SIMULATION', badge: 'Power BI ODBC', accent: 'text-rose-400',
@@ -1648,11 +1654,10 @@
       const carrierRedDays = parseFloat(document.getElementById('slider-carrier').value);
       const carrierRedHrs = carrierRedDays * 24;
 
-      // Baseline Olist delivered order metrics (96,476 delivered orders)
       const baseApprovalHrs = 10.4;
       const baseSellerHrs = 67.4;
-      const baseCarrierHrs = 223.9; // 9.33 days
-      const baseTotalDays = (baseApprovalHrs + baseSellerHrs + baseCarrierHrs) / 24.0; // 12.57d
+      const baseCarrierHrs = 223.9;
+      const baseTotalDays = (baseApprovalHrs + baseSellerHrs + baseCarrierHrs) / 24.0;
       const baseSlaPct = 91.89;
       const baseLateOrders = 7826;
 
@@ -1662,13 +1667,11 @@
       const newTotalDays = totalHrs / 24.0;
       const savedDays = baseTotalDays - newTotalDays;
 
-      // Empirical elasticity: each 1.0 day saved recovers ~28.5% of remaining late tail orders
       const recoveryRatio = 1 - Math.pow(0.715, savedDays);
       const ordersSaved = Math.round(baseLateOrders * recoveryRatio);
       const newSlaPct = Math.min(99.65, baseSlaPct + (ordersSaved / 96476) * 100);
       const slaLift = newSlaPct - baseSlaPct;
 
-      // Update labels
       document.getElementById('sim-seller-val').textContent =
         `-${sellerRedHrs.toFixed(0)} hrs (-${(sellerRedHrs / 24).toFixed(2)} days)`;
       document.getElementById('sim-carrier-val').textContent =
@@ -1679,12 +1682,10 @@
       document.getElementById('lbl-seller').textContent = `${newSellerHrs.toFixed(1)}h`;
       document.getElementById('lbl-carrier').textContent = `${newCarrierHrs.toFixed(1)}h`;
 
-      // Update stacked bar widths
       document.getElementById('bar-approval').style.width = `${(baseApprovalHrs / totalHrs) * 100}%`;
       document.getElementById('bar-seller').style.width = `${(newSellerHrs / totalHrs) * 100}%`;
       document.getElementById('bar-carrier').style.width = `${(newCarrierHrs / totalHrs) * 100}%`;
 
-      // Update KPI cards
       document.getElementById('kpi-avg-days').textContent = `${newTotalDays.toFixed(2)}d`;
       document.getElementById('kpi-days-delta').textContent = savedDays > 0 ? `-${savedDays.toFixed(2)}d faster` : 'Baseline';
       document.getElementById('kpi-sla-pct').textContent = `${newSlaPct.toFixed(2)}%`;
