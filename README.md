@@ -8,6 +8,7 @@
 [![Power BI](https://img.shields.io/badge/Power_BI-Executive_BI-F2C811?style=for-the-badge&logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 [![Python](https://img.shields.io/badge/Python-Pandas_&_SQLAlchemy-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-8.0_Legacy_DW-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![dbt CI/CD](https://github.com/zulmurdock/olist-supply-chain-sla-analytics/actions/workflows/dbt_ci.yml/badge.svg)](https://github.com/zulmurdock/olist-supply-chain-sla-analytics/actions/workflows/dbt_ci.yml)
 
 *Transforming **99,441 e-commerce orders** and **112,650 line items** into a tested, clustered dimensional star schema driving executive SLA & delivery bottleneck intelligence.*
 
