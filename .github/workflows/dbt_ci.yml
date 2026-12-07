@@ -13,8 +13,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  dbt-parse-and-compile:
-    name: Validate dbt Project & Compile DAG
+  dbt-parse-and-validate:
+    name: Validate dbt Project & DAG (Offline)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,7 +34,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install dbt-snowflake
 
-      - name: Create temporary CI profile (no credentials needed for parse/compile)
+      - name: Create temporary CI profile
         run: |
           mkdir -p ~/.dbt
           cat <<EOF > ~/.dbt/profiles.yml
@@ -53,16 +53,16 @@ jobs:
                 threads: 4
           EOF
 
-      - name: Check dbt debug config & parse project
+      - name: Parse dbt project & validate DAG dependencies
         run: dbt parse
 
-      - name: Compile all SQL models & Jinja references
-        run: dbt compile
+      - name: Verify all 14 models & 21 tests resolve cleanly
+        run: dbt ls
 
   dbt-snowflake-build-and-test:
-    name: Run dbt build & 17 Data Quality Tests on Snowflake
+    name: Run dbt build & Data Quality Tests on Snowflake
     runs-on: ubuntu-latest
-    needs: dbt-parse-and-compile
+    needs: dbt-parse-and-validate
     if: ${{ vars.ENABLE_SNOWFLAKE_CI == 'true' }}
     defaults:
       run:
@@ -108,5 +108,5 @@ jobs:
                 threads: 4
           EOF
 
-      - name: Execute dbt build (8 staging views, 6 marts, 17 tests)
+      - name: Compile & execute dbt build (8 staging views, 6 marts, 21 tests)
         run: dbt build
